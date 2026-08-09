@@ -12,11 +12,14 @@
 
 ---
 
-## Tested & Confirmed ISOs
+## Tested ISOs
 
-The following Linux Live ISOs have been tested and confirmed working:
-
+### Confirmed Working
 - **Arch Linux**: `archlinux-2026.08.01-x86_64.iso`
+
+### Unsupported / Non-Working ISOs
+- `gparted-live-1.8.1-3-amd64.iso`
+- `lfslivecd-x86_64-6.3-r2145.iso`
 
 ---
 
