@@ -1,0 +1,10 @@
+# Configuration with private partition info
+.env
+
+# Generated build output
+42_livecd
+
+# Temporary files
+*.tmp
+*.bak
+*~

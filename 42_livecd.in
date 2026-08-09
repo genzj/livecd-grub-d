@@ -1,0 +1,120 @@
+#!/bin/sh
+set -e
+
+# GRUB helper script to generate "Local LiveCD" submenu
+# Generated automatically from 42_livecd.in
+
+PART_UUID="@PART_UUID@"
+LIVECD_REL_DIR="@LIVECD_REL_DIR@"
+# Source GRUB mkconfig library if available
+if [ -r "/usr/share/grub/grub-mkconfig_lib" ]; then
+    . "/usr/share/grub/grub-mkconfig_lib"
+fi
+
+# Resolve block device from UUID
+if [ -b "/dev/disk/by-uuid/$PART_UUID" ]; then
+    PART_DEV="/dev/disk/by-uuid/$PART_UUID"
+elif command -v findfs >/dev/null 2>&1; then
+    PART_DEV=$(findfs UUID="$PART_UUID" 2>/dev/null || true)
+elif command -v blkid >/dev/null 2>&1; then
+    PART_DEV=$(blkid -U "$PART_UUID" 2>/dev/null || true)
+else
+    PART_DEV="/dev/disk/by-uuid/$PART_UUID"
+fi
+
+if [ -z "$PART_DEV" ]; then
+    echo "42_livecd: Error: Could not resolve block device for UUID '$PART_UUID'." >&2
+    exit 0
+fi
+
+TMP_DIR=""
+cleanup() {
+    if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
+        umount "$TMP_DIR" 2>/dev/null || true
+        rmdir "$TMP_DIR" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT INT TERM
+
+# Mount partition read-only under a temporary directory
+TMP_DIR=$(mktemp -d /tmp/grub_livecd_XXXXXX 2>/dev/null || mktemp -d)
+if ! mount -o ro "$PART_DEV" "$TMP_DIR" 2>/dev/null; then
+    echo "42_livecd: Error: Failed to mount '$PART_DEV' (UUID: $PART_UUID) read-only." >&2
+    exit 0
+fi
+
+# Check if livecd directory exists
+if [ ! -d "$TMP_DIR$LIVECD_REL_DIR" ]; then
+    echo "42_livecd: Warning: Directory '$LIVECD_REL_DIR' does not exist on partition UUID '$PART_UUID'." >&2
+    exit 0
+fi
+
+# Find all .iso / .ISO files in livecd directory
+ISO_FILES=""
+ISO_COUNT=0
+for f in "$TMP_DIR$LIVECD_REL_DIR"/*.iso "$TMP_DIR$LIVECD_REL_DIR"/*.ISO; do
+    if [ -f "$f" ]; then
+        ISO_FILES="$ISO_FILES $f"
+        ISO_COUNT=$((ISO_COUNT + 1))
+    fi
+done
+
+# Output discovery status to stderr for terminal feedback during grub-mkconfig
+if [ "$ISO_COUNT" -eq 0 ]; then
+    echo "42_livecd: Discovered 0 LiveCD ISO files in '$LIVECD_REL_DIR'." >&2
+    exit 0
+fi
+
+echo "42_livecd: Discovered $ISO_COUNT LiveCD ISO(s) in '$LIVECD_REL_DIR':" >&2
+for isopath in $ISO_FILES; do
+    [ -f "$isopath" ] || continue
+    echo "  - $(basename "$isopath")" >&2
+done
+
+# Output GRUB menu configuration to stdout
+cat << 'EOF'
+submenu 'Local LiveCD' --class iso --class gnu-linux {
+EOF
+
+for isopath in $ISO_FILES; do
+    [ -f "$isopath" ] || continue
+    isoname=$(basename "$isopath")
+    isorelpath="$LIVECD_REL_DIR/$isoname"
+
+    cat << EOF
+    menuentry '$isoname' --class iso --class gnu-linux {
+        insmod part_gpt
+        insmod part_msdos
+        insmod ext2
+        insmod loopback
+        insmod iso9660
+        insmod fat
+
+        search --no-floppy --fs-uuid --set=root $PART_UUID
+        iso_path="$isorelpath"
+        export iso_path
+        loopback loop "\$iso_path"
+        set root=(loop)
+        if [ -f /boot/grub/grubenv ]; then
+            load_env -f /boot/grub/grubenv
+        elif [ -f /EFI/BOOT/grubenv ]; then
+            load_env -f /EFI/BOOT/grubenv
+        elif [ -f /efi/boot/grubenv ]; then
+            load_env -f /efi/boot/grubenv
+        fi
+        if [ -f /boot/grub/loopback.cfg ]; then
+            configfile /boot/grub/loopback.cfg
+        elif [ -f /boot/grub/grub.cfg ]; then
+            configfile /boot/grub/grub.cfg
+        elif [ -f /EFI/BOOT/grub.cfg ]; then
+            configfile /EFI/BOOT/grub.cfg
+        elif [ -f /efi/boot/grub.cfg ]; then
+            configfile /efi/boot/grub.cfg
+        fi
+    }
+EOF
+done
+
+cat << 'EOF'
+}
+EOF
