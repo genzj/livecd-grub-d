@@ -12,6 +12,45 @@
 
 ---
 
+## Directory Structure & Configuration Example
+
+Below is a simple guide showing how your partition and ISO files should be organized on your drive.
+
+### 1. File & Partition Layout
+
+Suppose you have a dedicated partition (e.g. `/dev/nvme0n1p6` or `/dev/sda3`) with filesystem UUID `a1b2c3d4-e5f6-7890-abcd-ef1234567890`.
+
+Create a folder named `livecd` at the top level (root) of that partition and place your bootable `.iso` files inside:
+
+```text
+Target Partition (UUID: a1b2c3d4-e5f6-7890-abcd-ef1234567890)
+└── / (root level of partition)
+    └── livecd/                              <-- LIVECD_REL_DIR=/livecd
+        ├── archlinux-2026.08.01-x86_64.iso  <-- Live ISO
+        ├── ubuntu-24.04-desktop-amd64.iso   <-- Live ISO
+        └── fedora-workstation-Live-x86.iso  <-- Live ISO
+```
+
+### 2. Setting `.env` Variables
+
+Based on the layout above, configure `.env`:
+
+* **`PART_UUID`**: The unique filesystem UUID of the partition containing your ISO folder.
+  * You can find your partition's UUID by opening a terminal and running `lsblk -f` or `blkid`. Look for the partition holding your `livecd` folder.
+* **`LIVECD_REL_DIR`**: The path to the folder containing your ISO files **relative to the root of that partition**.
+  * If the folder is named `livecd` at the top of the partition, set `LIVECD_REL_DIR=/livecd`.
+
+Your `.env` file should look like this:
+
+```env
+# Configuration for livecd-grub-d
+
+PART_UUID=a1b2c3d4-e5f6-7890-abcd-ef1234567890
+LIVECD_REL_DIR=/livecd
+```
+
+---
+
 ## Prerequisites
 
 - **GRUB 2** (supports UEFI and BIOS systems)
@@ -36,20 +75,7 @@ Copy the sample environment file to `.env`:
 cp .env.sample .env
 ```
 
-Find the filesystem UUID of the partition containing your `/livecd` folder:
-
-```bash
-lsblk -f
-# or
-blkid
-```
-
-Edit `.env` and set your partition UUID:
-
-```env
-PART_UUID=a1b2c3d4-e5f6-7890-abcd-ef1234567890
-LIVECD_REL_DIR=/livecd
-```
+Edit `.env` and set your `PART_UUID` and `LIVECD_REL_DIR` as shown in the example above.
 
 > **Note**: `.env` is ignored by `.gitignore` to protect your private system partition information when publishing to GitHub.
 
