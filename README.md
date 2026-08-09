@@ -12,6 +12,14 @@
 
 ---
 
+## Tested & Confirmed ISOs
+
+The following Linux Live ISOs have been tested and confirmed working:
+
+- **Arch Linux**: `archlinux-2026.08.01-x86_64.iso`
+
+---
+
 ## Directory Structure & Configuration Example
 
 Below is a simple guide showing how your partition and ISO files should be organized on your drive.
